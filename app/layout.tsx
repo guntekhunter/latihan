@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Footer from "./components/Footer";
+import { GoogleTagManager } from "@next/third-parties/google";
 
 export const metadata: Metadata = {
   title: "Latihan Perkalian Cepat",
@@ -29,6 +30,7 @@ export default function RootLayout({
           </div>
         </div>
       </body>
+      <GoogleTagManager gtmId="GTM-W9QKK9TR" />
     </html>
   );
 }
