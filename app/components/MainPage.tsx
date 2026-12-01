@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -103,9 +102,7 @@ export default function MainPage() {
 
   const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [startTimestamp, setStartTimestamp] = useState<number | null>(
-    null,
-  );
+  const [startTimestamp, setStartTimestamp] = useState<number | null>(null);
   const [finalElapsed, setFinalElapsed] = useState(0);
 
   const [answeredCount, setAnsweredCount] = useState(0);
@@ -283,9 +280,7 @@ export default function MainPage() {
     answeredCountRef.current += 1;
     setAnsweredCount(answeredCountRef.current);
 
-    const nextStreak = isCorrect
-      ? correctStreakRef.current + 1
-      : 0;
+    const nextStreak = isCorrect ? correctStreakRef.current + 1 : 0;
 
     correctStreakRef.current = nextStreak;
     setCorrectStreak(nextStreak);
@@ -296,8 +291,7 @@ export default function MainPage() {
     }
 
     if (isCorrect) {
-      const reachedStreak =
-        nextStreak > 0 && nextStreak % STREAK_TARGET === 0;
+      const reachedStreak = nextStreak > 0 && nextStreak % STREAK_TARGET === 0;
 
       if (reachedStreak) {
         streakAlertRef.current = true;
@@ -369,14 +363,9 @@ export default function MainPage() {
   }, [focusAnswerInput]);
 
   const accuracy =
-    answeredCount > 0
-      ? Math.round((correctCount / answeredCount) * 100)
-      : 0;
+    answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
 
-  const progress = Math.min(
-    1,
-    Math.max(0, answeredCount / totalQuestions),
-  );
+  const progress = Math.min(1, Math.max(0, answeredCount / totalQuestions));
 
   return (
     <main className="min-h-screen bg-[#F7F4FD] px-4 py-8 text-[#222653] sm:px-6">
@@ -459,14 +448,10 @@ export default function MainPage() {
           </div>
 
           <div className="rounded-2xl border border-white bg-white/90 p-4 shadow-[0_4px_16px_rgba(111,92,170,0.05)]">
-            <p className="text-xs font-semibold text-[#6B6E94]">
-              Progres soal
-            </p>
+            <p className="text-xs font-semibold text-[#6B6E94]">Progres soal</p>
 
             <div className="mt-2">
-              <span className="text-2xl font-extrabold">
-                {answeredCount}
-              </span>
+              <span className="text-2xl font-extrabold">{answeredCount}</span>
               <span className="ml-1 text-sm font-semibold text-[#6B6E94]">
                 / {totalQuestions}
               </span>
@@ -500,9 +485,7 @@ export default function MainPage() {
               ✓
             </div>
 
-            <h2 className="text-2xl font-extrabold">
-              Latihan Selesai!
-            </h2>
+            <h2 className="text-2xl font-extrabold">Latihan Selesai!</h2>
 
             <p className="mt-2 text-sm text-[#55587E]">
               Bagus! Kamu sudah menyelesaikan semua soal.
@@ -527,18 +510,14 @@ export default function MainPage() {
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[#E9FAF3] p-3">
-                  <p className="text-xs font-semibold text-[#188B6D]">
-                    Benar
-                  </p>
+                  <p className="text-xs font-semibold text-[#188B6D]">Benar</p>
                   <p className="mt-1 text-xl font-extrabold text-[#188B6D]">
                     {correctCount}
                   </p>
                 </div>
 
                 <div className="rounded-xl bg-[#FFF0F0] p-3">
-                  <p className="text-xs font-semibold text-[#C84F5A]">
-                    Salah
-                  </p>
+                  <p className="text-xs font-semibold text-[#C84F5A]">Salah</p>
                   <p className="mt-1 text-xl font-extrabold text-[#C84F5A]">
                     {answeredCount - correctCount}
                   </p>
@@ -573,9 +552,7 @@ export default function MainPage() {
                 Soal {Math.min(answeredCount + 1, totalQuestions)}
               </span>
 
-              <span className="text-sm font-semibold text-[#6B6E94]">
-                Acak
-              </span>
+              <span className="text-sm font-semibold text-[#6B6E94]">Acak</span>
 
               <button
                 type="button"
@@ -604,10 +581,7 @@ export default function MainPage() {
               </div>
             </div>
 
-            <label
-              htmlFor="answer"
-              className="mb-3 block text-sm font-bold"
-            >
+            <label htmlFor="answer" className="mb-3 block text-sm font-bold">
               Masukkan jawabanmu
             </label>
 
@@ -619,9 +593,7 @@ export default function MainPage() {
               min="0"
               value={answer}
               disabled={showStreakAlert || feedback !== null}
-              onChange={(event) =>
-                handleAnswerChange(event.target.value)
-              }
+              onChange={(event) => handleAnswerChange(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Ketik jawaban di sini..."
               aria-label="Jawaban perkalian"
@@ -644,11 +616,11 @@ export default function MainPage() {
 
                   <div>
                     <p className="font-extrabold text-[#B8323E]">
-                      Belum tepat!
+                      Salah Goblok!
                     </p>
 
                     <p className="mt-1 text-sm text-[#4E5175]">
-                      Jawaban yang benar adalah {feedback.result}.
+                      Yaang betul {feedback.result}.
                     </p>
                   </div>
                 </div>
