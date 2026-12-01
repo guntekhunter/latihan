@@ -485,10 +485,10 @@ export default function MainPage() {
               ✓
             </div>
 
-            <h2 className="text-2xl font-extrabold">Latihan Selesai!</h2>
+            <h2 className="text-2xl font-extrabold">Mantap Deeh!</h2>
 
             <p className="mt-2 text-sm text-[#55587E]">
-              Bagus! Kamu sudah menyelesaikan semua soal.
+              Semua so'al sudah terjawab.
             </p>
 
             <div className="my-6 rounded-2xl bg-white/90 p-5">
