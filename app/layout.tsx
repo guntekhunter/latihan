@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import Footer from "./components/Footer";
 
 export const metadata: Metadata = {
   title: "Latihan Perkalian Cepat",
@@ -14,10 +15,20 @@ export default function RootLayout({
   return (
     <html lang="id" className="h-full antialiased">
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
         <meta name="theme-color" content="#F7F4FD" />
       </head>
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        <div>
+          <div>{children}</div>
+          <div>
+            <Footer />
+          </div>
+        </div>
+      </body>
     </html>
   );
 }
