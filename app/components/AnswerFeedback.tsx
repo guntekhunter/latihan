@@ -35,26 +35,26 @@ export default function AnswerFeedback({ result, a, b }: AnswerFeedbackProps) {
         <p className="mb-3 text-sm font-bold text-[#4E5175]">Dari:</p>
 
         <div className="space-y-2">
-          {Array.from({ length: a }, (_, index) => {
-            const multiplier = index + 1;
+          {Array.from({ length: a }, (_, index) => index + 1)
+            .reverse()
+            .map((multiplier) => {
+              return (
+                <div
+                  key={multiplier}
+                  className={`flex items-center rounded-lg${
+                    multiplier === a
+                      ? "font-extrabold text-[#16834A]"
+                      : "text-[#4E5175]"
+                  }`}
+                >
+                  <span>
+                    {multiplier} × {b}
+                  </span>
 
-            return (
-              <div
-                key={multiplier}
-                className={`flex items-center rounded-lg${
-                  multiplier === a
-                    ? "font-extrabold text-[#16834A]"
-                    : "text-[#4E5175]"
-                }`}
-              >
-                <span>
-                  {multiplier} × {b}
-                </span>
-
-                <span>= {multiplier * b}</span>
-              </div>
-            );
-          })}
+                  <span>= {multiplier * b}</span>
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>
