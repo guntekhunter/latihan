@@ -8,12 +8,16 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import StreakAlert from "./StreakAllert";
 
-type Question = {
-  a: number;
-  b: number;
-};
+import StreakAlert from "./StreakAllert";
+import AnswerFeedback from "./AnswerFeedback";
+
+import {
+  createQuestion,
+  getNextQuestion,
+  type Question,
+  type ReviewQuestion,
+} from "../functions/questionGenerator";
 
 type Feedback = {
   answer: string;
@@ -22,19 +26,7 @@ type Feedback = {
 
 const QUESTION_OPTIONS = [5, 10, 20, 50] as const;
 const STREAK_TARGET = 5;
-const WRONG_ANSWER_DELAY = 1500;
-
-function createQuestion(previous?: Question): Question {
-  let a: number;
-  let b: number;
-
-  do {
-    a = Math.floor(Math.random() * 10) + 1;
-    b = Math.floor(Math.random() * 10) + 1;
-  } while (previous && a === previous.a && b === previous.b);
-
-  return { a, b };
-}
+const WRONG_ANSWER_DELAY = 3000;
 
 function formatTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -63,12 +55,7 @@ const TimerDisplay = memo(function TimerDisplay({
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    if (!started || startTime === null) {
-      setElapsed(finalElapsed);
-      return;
-    }
-
-    if (finished) {
+    if (!started || startTime === null || finished) {
       setElapsed(finalElapsed);
       return;
     }
@@ -93,12 +80,18 @@ const TimerDisplay = memo(function TimerDisplay({
 
 export default function MainPage() {
   const [totalQuestions, setTotalQuestions] = useState(10);
+
   const [question, setQuestion] = useState<Question>({
     a: 1,
     b: 1,
   });
+
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  // Questions answered incorrectly and waiting for review.
+  const [reviewQueue, setReviewQueue] = useState<ReviewQuestion[]>([]);
+  const reviewQueueRef = useRef<ReviewQuestion[]>([]);
 
   const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -125,6 +118,19 @@ export default function MainPage() {
   const streakAlertRef = useRef(false);
   const submittedCurrentQuestionRef = useRef(false);
   const advanceTimeoutRef = useRef<number | null>(null);
+
+  /**
+   * Keep the queue ref and React state synchronized.
+   */
+  const updateReviewQueue = useCallback(
+    (updater: (queue: ReviewQuestion[]) => ReviewQuestion[]) => {
+      const nextQueue = updater(reviewQueueRef.current);
+
+      reviewQueueRef.current = nextQueue;
+      setReviewQueue(nextQueue);
+    },
+    [],
+  );
 
   const focusAnswerInput = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -189,11 +195,13 @@ export default function MainPage() {
       return;
     }
 
-    const nextQuestion = createQuestion(questionRef.current);
+    const nextQuestion = getNextQuestion(
+      reviewQueueRef.current,
+      questionRef.current,
+    );
 
     questionRef.current = nextQuestion;
     answerRef.current = "";
-
     submittedCurrentQuestionRef.current = false;
 
     setQuestion(nextQuestion);
@@ -216,6 +224,9 @@ export default function MainPage() {
       answeredCountRef.current = 0;
       correctCountRef.current = 0;
       correctStreakRef.current = 0;
+
+      reviewQueueRef.current = [];
+      setReviewQueue([]);
 
       submittedCurrentQuestionRef.current = false;
       finishedRef.current = false;
@@ -242,13 +253,15 @@ export default function MainPage() {
     [clearAdvanceTimeout, focusAnswerInput],
   );
 
+  /**
+   * Close the streak card and continue the quiz.
+   */
   const handleStreakAlertClose = useCallback(() => {
     if (!streakAlertRef.current) return;
 
     streakAlertRef.current = false;
     setShowStreakAlert(false);
 
-    // Continue to the next question after closing the streak alert.
     advanceQuestion();
   }, [advanceQuestion]);
 
@@ -274,23 +287,53 @@ export default function MainPage() {
     const correctResult = currentQuestion.a * currentQuestion.b;
     const isCorrect = Number(currentAnswer) === correctResult;
 
-    // Mark this question as submitted immediately.
     submittedCurrentQuestionRef.current = true;
 
     answeredCountRef.current += 1;
     setAnsweredCount(answeredCountRef.current);
 
+    // Correct streak increases for a correct answer and resets on a mistake.
     const nextStreak = isCorrect ? correctStreakRef.current + 1 : 0;
 
     correctStreakRef.current = nextStreak;
     setCorrectStreak(nextStreak);
 
+    // Update the review queue.
+    updateReviewQueue((queue) => {
+      const alreadyInQueue = queue.some(
+        (item) =>
+          item.question.a === currentQuestion.a &&
+          item.question.b === currentQuestion.b,
+      );
+
+      if (isCorrect) {
+        // Remove the question from the queue once answered correctly.
+        return queue.filter(
+          (item) =>
+            item.question.a !== currentQuestion.a ||
+            item.question.b !== currentQuestion.b,
+        );
+      }
+
+      if (alreadyInQueue) {
+        // Track another incorrect attempt.
+        return queue.map((item) =>
+          item.question.a === currentQuestion.a &&
+          item.question.b === currentQuestion.b
+            ? { ...item, attempts: item.attempts + 1 }
+            : item,
+        );
+      }
+
+      // Add a question after its first incorrect answer.
+      return [...queue, { question: currentQuestion, attempts: 1 }];
+    });
+
     if (isCorrect) {
       correctCountRef.current += 1;
       setCorrectCount(correctCountRef.current);
-    }
 
-    if (isCorrect) {
+      // Show the card after every 5 consecutive correct answers.
       const reachedStreak = nextStreak > 0 && nextStreak % STREAK_TARGET === 0;
 
       if (reachedStreak) {
@@ -299,25 +342,22 @@ export default function MainPage() {
         return;
       }
 
-      // Correct answer: immediately continue.
       advanceQuestion();
       return;
     }
 
     // Wrong answer: show the correct result briefly.
-    const nextFeedback: Feedback = {
+    setFeedback({
       answer: currentAnswer,
       result: correctResult,
-    };
-
-    setFeedback(nextFeedback);
+    });
 
     // Automatically continue after the feedback delay.
     advanceTimeoutRef.current = window.setTimeout(() => {
       advanceTimeoutRef.current = null;
       advanceQuestion();
     }, WRONG_ANSWER_DELAY);
-  }, [advanceQuestion, focusAnswerInput, startTimer]);
+  }, [advanceQuestion, focusAnswerInput, startTimer, updateReviewQueue]);
 
   const handleAnswerChange = useCallback(
     (value: string) => {
@@ -377,7 +417,7 @@ export default function MainPage() {
         />
       )}
 
-      <div className="mx-auto flex min-h-[85vh] w-full max-w-md flex-col justify-center">
+      <div className="mx-auto flex min-h-[85vh] w-full max-w-5xl flex-col justify-center">
         {!started && !finished && (
           <section
             aria-label="Pengaturan Jumlah Soal"
@@ -488,7 +528,7 @@ export default function MainPage() {
             <h2 className="text-2xl font-extrabold">Mantap Deeh!</h2>
 
             <p className="mt-2 text-sm text-[#55587E]">
-              Semua so'al sudah terjawab.
+              Semua so&apos;al sudah terjawab.
             </p>
 
             <div className="my-6 rounded-2xl bg-white/90 p-5">
@@ -534,6 +574,12 @@ export default function MainPage() {
               </p>
             </div>
 
+            {reviewQueue.length > 0 && (
+              <p className="mb-4 rounded-xl bg-[#FFF4D6] p-3 text-sm font-semibold text-[#8A5A13]">
+                Masih ada {reviewQueue.length} soal yang perlu kamu latih lagi.
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => resetPractice()}
@@ -552,7 +598,15 @@ export default function MainPage() {
                 Soal {Math.min(answeredCount + 1, totalQuestions)}
               </span>
 
-              <span className="text-sm font-semibold text-[#6B6E94]">Acak</span>
+              <span className="text-sm font-semibold text-[#6B6E94]">
+                {reviewQueue.some(
+                  (item) =>
+                    item.question.a === question.a &&
+                    item.question.b === question.b,
+                )
+                  ? "Ulangi lagi"
+                  : "Acak"}
+              </span>
 
               <button
                 type="button"
@@ -565,82 +619,70 @@ export default function MainPage() {
               </button>
             </div>
 
-            <div className="mb-6 flex min-h-36 items-center justify-center rounded-[24px] bg-[#E9FAF3]">
-              <div className="text-center">
-                <p className="text-sm font-semibold text-[#55587E]">
-                  Berapakah hasil dari
-                </p>
+            {/* Desktop: question left, feedback right. Mobile: stacked. */}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-start">
+              <div className="min-w-0">
+                <div className="mb-6 flex min-h-36 items-center justify-center rounded-[24px] bg-[#E9FAF3]">
+                  <div className="text-center">
+                    <p className="text-sm font-semibold text-[#55587E]">
+                      Berapakah hasil dari
+                    </p>
 
-                <div className="mt-2 flex items-center justify-center gap-3 text-5xl font-black tracking-tight sm:text-6xl">
-                  <span>{question.a}</span>
-                  <span className="text-[#209A7B]" aria-hidden="true">
-                    ×
-                  </span>
-                  <span>{question.b}</span>
+                    <div className="mt-2 flex items-center justify-center gap-3 text-5xl font-black tracking-tight sm:text-6xl">
+                      <span>{question.a}</span>
+                      <span className="text-[#209A7B]" aria-hidden="true">
+                        ×
+                      </span>
+                      <span>{question.b}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <label htmlFor="answer" className="mb-3 block text-sm font-bold">
-              Masukkan jawabanmu
-            </label>
+                <label
+                  htmlFor="answer"
+                  className="mb-3 block text-sm font-bold"
+                >
+                  Masukkan jawabanmu
+                </label>
 
-            <input
-              ref={inputRef}
-              id="answer"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              value={answer}
-              disabled={showStreakAlert || feedback !== null}
-              onChange={(event) => handleAnswerChange(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ketik jawaban di sini..."
-              aria-label="Jawaban perkalian"
-              aria-describedby="answer-instructions"
-              className="h-16 w-full rounded-2xl border-2 border-[#EAE5F8] bg-[#FCFBFF] px-5 text-center text-3xl font-extrabold outline-none placeholder:text-sm placeholder:font-medium placeholder:text-[#8889A8] focus:border-[#8B5CF6] disabled:opacity-75"
-            />
+                <input
+                  ref={inputRef}
+                  id="answer"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  value={answer}
+                  disabled={showStreakAlert || feedback !== null}
+                  onChange={(event) => handleAnswerChange(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ketik jawaban di sini..."
+                  aria-label="Jawaban perkalian"
+                  aria-describedby="answer-instructions"
+                  className="h-16 w-full rounded-2xl border-2 border-[#EAE5F8] bg-[#FCFBFF] px-5 text-center text-3xl font-extrabold outline-none placeholder:text-sm placeholder:font-medium placeholder:text-[#8889A8] focus:border-[#8B5CF6] disabled:opacity-75"
+                />
 
-            {feedback && (
-              <div
-                aria-live="polite"
-                className="mt-5 rounded-2xl border border-[#FFD9D9] bg-[#FFF0F0] p-4"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D64545] text-xl font-bold text-white"
-                    aria-hidden="true"
+                {!feedback && (
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={showStreakAlert || answer.trim() === ""}
+                    className="mt-5 flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-[#209A7B] text-base font-extrabold text-white shadow-[0_6px_16px_rgba(32,154,123,0.30)] hover:bg-[#1C886C] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    !
-                  </div>
-
-                  <div>
-                    <p className="font-extrabold text-[#B8323E]">
-                      Salah Goblok!
-                    </p>
-
-                    <p className="mt-1 text-sm text-[#4E5175]">
-                      Yaang betul {feedback.result}.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 rounded-xl bg-white/95 py-3 text-center text-lg font-extrabold">
-                  {feedback.result}
-                </div>
+                    ✓ Periksa Jawaban
+                  </button>
+                )}
               </div>
-            )}
 
-            {!feedback && (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={showStreakAlert || answer.trim() === ""}
-                className="mt-5 flex h-[58px] w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-[#209A7B] text-base font-extrabold text-white shadow-[0_6px_16px_rgba(32,154,123,0.30)] hover:bg-[#1C886C] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                ✓ Periksa Jawaban
-              </button>
-            )}
+              {feedback && (
+                <div className="min-w-0 md:sticky md:top-6">
+                  <AnswerFeedback
+                    result={feedback.result}
+                    a={question.a}
+                    b={question.b}
+                  />
+                </div>
+              )}
+            </div>
 
             <p
               id="answer-instructions"

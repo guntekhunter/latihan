@@ -16,20 +16,26 @@ export default function StreakAlert({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const animationFrame = requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       setVisible(true);
     });
 
-    return () => cancelAnimationFrame(animationFrame);
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [onClose]);
 
   return (
@@ -48,7 +54,7 @@ export default function StreakAlert({
         }`}
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Decorative confetti */}
+        {/* Confetti */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -59,9 +65,10 @@ export default function StreakAlert({
           <span className="confetti confetti-4 absolute right-[22%] top-20 h-2 w-2 rounded-full bg-[#FB7185]" />
         </div>
 
-        {/* Animated streak icon */}
+        {/* Streak icon */}
         <div className="relative mx-auto mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF1C2] to-[#FFE0D2]">
           <div className="streak-pulse absolute inset-0 rounded-full bg-[#FDBA74]/30" />
+
           <svg
             className="relative h-16 w-16 drop-shadow-md"
             viewBox="0 0 64 64"
@@ -77,13 +84,14 @@ export default function StreakAlert({
               fill="#FACC15"
             />
           </svg>
+
           <span className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-4 border-white bg-[#826DF8] text-sm font-extrabold text-white">
             {streak}
           </span>
         </div>
 
         <p className="mb-2 inline-flex rounded-full bg-[#FFF4D6] px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#B7791F]">
-          Ashiik deeeh
+          Ashiik deeeh!
         </p>
 
         <h2
@@ -93,12 +101,14 @@ export default function StreakAlert({
           {streak} Jawaban Bettol Trus
         </h2>
 
-        {/* <p className="mb-6 text-sm leading-6 text-[#85829E]">
-          Amazing! You’re on fire. Keep up the great work!
-        </p> */}
+        <p className="mb-6 text-sm leading-6 text-[#85829E]">
+          Kamu berhasil menjawab {streak} soal berturut-turut dengan benar.
+          Lanjutkan terus!
+        </p>
 
         <button
           type="button"
+          autoFocus
           onClick={onClose}
           className="w-full rounded-2xl bg-[#1FC578] px-5 py-3.5 font-bold text-white shadow-lg shadow-[#1FC578]/20 transition hover:-translate-y-0.5 hover:bg-[#18AD68] active:scale-[0.98]"
         >
@@ -107,6 +117,10 @@ export default function StreakAlert({
             →
           </span>
         </button>
+
+        <p className="mt-3 text-xs text-[#85829E]">
+          Berikutnya, raih {target} jawaban benar lagi!
+        </p>
       </div>
 
       <style jsx>{`
