@@ -36,6 +36,7 @@ function buildQuestion(rng: RandomGenerator): DataSufficiencyQuestion {
 
   let prompt: string;
   let table: DataSufficiencyQuestion["table"];
+  let answer: AnswerPattern = pattern;
   let statements: [Statement, Statement];
   let explanation: string[];
 
@@ -61,12 +62,15 @@ function buildQuestion(rng: RandomGenerator): DataSufficiencyQuestion {
     }
 
     case 1: {
-      // B: Machine-production question.
+      // Table question with a randomized answer pattern: A, B, C, D, or E.
+      const tablePattern = rng.int(0, 4) as AnswerPattern;
+      answer = tablePattern;
+
       const machineCountA = 6;
       const hoursA = 18;
       const machineCountB = 12;
       const maxHours = 9;
-      const sameTarget = true;
+      const totalMachineHours = machineCountA * hoursA;
 
       prompt = [
         "Kelompok mesin A dan kelompok mesin B digunakan untuk menyelesaikan target pesanan masing-masing.",
@@ -82,30 +86,117 @@ function buildQuestion(rng: RandomGenerator): DataSufficiencyQuestion {
         ],
       };
 
-      statements = [
-        {
-          text: `Kelompok mesin B terdiri dari ${machineCountB} mesin.`,
-          sufficient: false,
-        },
-        {
-          text: `Kelompok mesin B terdiri dari ${machineCountB} mesin dan target pesanannya sama dengan kelompok mesin A.`,
-          sufficient: true,
-        },
-      ];
+      switch (tablePattern) {
+        case 0: {
+          // A: Statement 1 alone is sufficient.
+          statements = [
+            {
+              text: `Kelompok B terdiri dari ${machineCountB} mesin dan targetnya sama dengan kelompok A.`,
+              sufficient: true,
+            },
+            {
+              text: `Kelompok B terdiri dari ${machineCountB} mesin.`,
+              sufficient: false,
+            },
+          ];
 
-      const totalMachineHours = machineCountA * hoursA;
-      const timeB = totalMachineHours / machineCountB;
+          explanation = [
+            `Pernyataan (1) cukup karena jumlah mesin B ${machineCountB} dan targetnya sama dengan A.`,
+            "Pernyataan (2) saja tidak cukup karena target pesanan B belum diketahui.",
+            `Waktu jika targetnya sama = ${totalMachineHours} ÷ ${machineCountB} = ${totalMachineHours / machineCountB} jam.`,
+            "Jadi, pernyataan (1) saja cukup. Jawaban A.",
+          ];
+          break;
+        }
 
-      explanation = [
-        "Pernyataan (1) saja tidak cukup karena tidak diketahui apakah target pesanan kelompok B sama dengan kelompok A.",
-        `Pernyataan (2) memberikan jumlah mesin dan memastikan targetnya sama. Total kebutuhan produksi adalah ${machineCountA} × ${hoursA} = ${totalMachineHours} satuan mesin-jam.`,
-        `Waktu kelompok B = ${totalMachineHours} ÷ ${machineCountB} = ${timeB} jam. Karena ${timeB} jam tidak melebihi batas ${maxHours} jam, jawabannya YA.`,
-        `Jadi, pernyataan (2) saja cukup. Jawaban B.`,
-      ];
+        case 1: {
+          // B: Statement 2 alone is sufficient.
+          statements = [
+            {
+              text: `Kelompok B terdiri dari ${machineCountB} mesin.`,
+              sufficient: false,
+            },
+            {
+              text: `Kelompok B terdiri dari ${machineCountB} mesin dan targetnya sama dengan kelompok A.`,
+              sufficient: true,
+            },
+          ];
 
-      // Keep this assignment to document that the target condition
-      // is part of the sufficient statement.
-      void sameTarget;
+          explanation = [
+            "Pernyataan (1) saja tidak cukup karena target pesanan B belum diketahui.",
+            `Pernyataan (2) cukup karena targetnya sama dengan A, sehingga total pekerjaan setara dengan ${totalMachineHours} satuan mesin-jam.`,
+            `Waktu B = ${totalMachineHours} ÷ ${machineCountB} = ${totalMachineHours / machineCountB} jam. Jadi, jawabannya YA.`,
+            "Jadi, pernyataan (2) saja cukup. Jawaban B.",
+          ];
+          break;
+        }
+
+        case 2: {
+          // C: Both statements together are sufficient.
+          statements = [
+            {
+              text: `Kelompok B terdiri dari ${machineCountB} mesin.`,
+              sufficient: false,
+            },
+            {
+              text: `Target pesanan B membutuhkan ${totalMachineHours} satuan mesin-jam.`,
+              sufficient: false,
+            },
+          ];
+
+          explanation = [
+            "Pernyataan (1) saja tidak cukup karena jumlah pekerjaan yang harus diselesaikan belum diketahui.",
+            "Pernyataan (2) saja tidak cukup karena jumlah mesin B belum diketahui.",
+            `Jika digabungkan, waktu B = ${totalMachineHours} ÷ ${machineCountB} = ${totalMachineHours / machineCountB} jam.`,
+            "Waktunya tidak melebihi 9 jam. Jadi, kedua pernyataan bersama-sama cukup. Jawaban C.",
+          ];
+          break;
+        }
+
+        case 3: {
+          // D: Each statement alone is sufficient.
+          statements = [
+            {
+              text: `Kelompok B memiliki ${machineCountB} mesin dan targetnya sama dengan kelompok A.`,
+              sufficient: true,
+            },
+            {
+              text: `Kelompok B memiliki ${machineCountB} mesin dan targetnya membutuhkan ${totalMachineHours} satuan mesin-jam.`,
+              sufficient: true,
+            },
+          ];
+
+          explanation = [
+            "Pernyataan (1) cukup karena jumlah mesin dan kesamaan target diketahui.",
+            "Pernyataan (2) juga cukup karena jumlah mesin dan kebutuhan pekerjaan diketahui.",
+            `Dalam kedua kondisi, waktu B = ${totalMachineHours} ÷ ${machineCountB} = ${totalMachineHours / machineCountB} jam.`,
+            "Jadi, masing-masing pernyataan cukup secara mandiri. Jawaban D.",
+          ];
+          break;
+        }
+
+        default: {
+          // E: Neither statement nor both together are sufficient.
+          statements = [
+            {
+              text: "Kelompok B terdiri dari lebih dari 6 mesin.",
+              sufficient: false,
+            },
+            {
+              text: "Target pesanan kelompok B berbeda dari target kelompok A.",
+              sufficient: false,
+            },
+          ];
+
+          explanation = [
+            "Pernyataan (1) saja tidak cukup karena jumlah mesin B yang pasti dan besar targetnya tidak diketahui.",
+            "Pernyataan (2) saja tidak cukup karena perbedaan target tidak menunjukkan seberapa besar pekerjaan B.",
+            "Kedua pernyataan digabungkan pun tidak menentukan apakah waktu B maksimal 9 jam.",
+            "Jadi, kedua pernyataan tidak cukup. Jawaban E.",
+          ];
+          break;
+        }
+      }
 
       break;
     }
@@ -171,8 +262,6 @@ function buildQuestion(rng: RandomGenerator): DataSufficiencyQuestion {
       break;
     }
   }
-
-  const answer = pattern;
 
   return {
     prompt,
